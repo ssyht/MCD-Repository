@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Chapter 5 - Confidential Computing for Bioinformatics</title>
+  <style>
+    body {
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      background-color: white;
+      color: #333;
+      padding: 30px;
+    }
+    h1 {
+      font-size: 24px;
+      color: #000000;
+      border-bottom: 2px solid #ccc;
+      padding-bottom: 5px;
+    }
+    h2 {
+      font-size: 20px;
+      color: #000000;
+      margin-top: 20px;
+    }
+    h3 {
+      font-size: 16px;
+      color: #000000;
+      margin-top: 15px;
+    }
+    ul, ol {
+      margin-left: 20px;
+    }
+    li {
+      margin-bottom: 5px;
+    }
+    pre {
+      background: #f4f4f4;
+      padding: 10px;
+      border-left: 3px solid #ccc;
+      overflow-x: auto;
+    }
+    code {
+      font-family: Consolas, monospace;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      text-align: left;
+    }
+    th {
+      background-color: #eee;
+    }
+  </style>
+</head>
+<body>
+  <h1>Chapter 5: Bioinformatics</h1>
+  <h2>Confidential Bioinformatics Pipeline Architecture</h2>
+
+  <h2 id="overview">5.1 Overview</h2>
+  <p>
+    This chapter presents a hands-on implementation of <strong>Confidential Computing</strong> applied to bioinformatics pipelines. By combining <strong>Dockerized workflow execution</strong> with the <strong>Certifier Framework</strong>, the system ensures that sensitive genomic data is processed only within <em>trusted execution environments (TEEs)</em>. Users interact with this setup via a Python-based orchestration script, <code>control_docker.py</code>, which automates the instantiation and execution of both <strong>Server VMs</strong> (handling security policies and attestation) and <strong>Client VMs</strong> (executing domain-specific workflows like FastQC, BWA/SAMtools, and GATK).
+  </p>
+  <p>
+    This architecture not only enforces data confidentiality and computational integrity but also demonstrates a practical, scalable framework for <em>secure genomic analysis across cloud or edge environments</em>. The workflows are modular, configurable, and allow researchers to maintain compliance with strict privacy standards while automating the entire pipeline lifecycle.
+  </p>
+  <h3 id="pipeline-architecture">5.1.1 Pipeline Architecture</h3>
+  <ul>
+    <li><strong>Server VM:</strong> Runs the certifier service that manages attestation and policy enforcement</li>
+    <li><strong>Client VM:</strong> Performs one of four bioinformatics workflows on genomic data</li>
+  </ul>
+
+  <div style="text-align: center;">
+    <img src="../img/pipeline.png" alt="Confidential Bioinformatics Pipeline Diagram" width="40%">
+  
+    <p style="max-width:800px; margin: 20px auto 0; font-size: 14px; color: #333;">
+      <strong>Figure 5.1:</strong> This architecture illustrates a secure bioinformatics pipeline using the Certifier Framework. The User initiates operations through a Python Controller that orchestrates Server and Client VMs. The Server VM handles security policies via the Certifier Service, while the Client VM runs selected workflows (FastQC, BWA/SAMtools, or GATK) on genomic data. Outputs like HTML Reports, Sorted BAM, and VCF files are generated while maintaining data confidentiality through secure gRPC communication and Trusted Execution Environments.
+    </p>
+  </div>
+
+  <h3 id="key-files">5.1.2 Key Files</h3>
+  <table>
+    <tr><th>File</th><th>Purpose</th></tr>
+    <tr><td><code>control_docker.py</code></td><td>Main controller script</td></tr>
+    <tr><td><code>entrypoint.sh</code></td><td>Docker entrypoint</td></tr>
+    <tr><td><code>run_server.sh</code></td><td>Starts certifier service</td></tr>
+    <tr><td><code>run_client.sh</code></td><td>Runs client workflows</td></tr>
+    <tr><td><code>start_certifier_service.sh</code></td><td>Certifier framework setup</td></tr>
+  </table>
+
+  <h2 id="bioinformatics-workflows">5.2 Bioinformatics Workflows</h2>
+
+  <h3 id="1-sequence-quality-control-fastqc">5.2.1 Sequence Quality Control (FastQC)</h3>
+  <ul>
+    <li><strong>Purpose:</strong> Assess the overall quality of raw sequencing data to identify potential issues such as low-quality base calls, adapter contamination, and sequence duplication levels.</li>
+    <li><strong>Input:</strong> <code>SRR2584863_1.fastq</code> – a raw FASTQ file containing sequencing reads.</li>
+    <li><strong>Command:</strong></li>
+  </ul>
+  <pre><code>fastqc SRR2584863_1.fastq --threads 2 --quiet -o /results</code></pre>
+  <p>
+  FastQC generates a comprehensive HTML report summarizing read quality per base, GC content distribution, and k-mer biases. This diagnostic step is critical before downstream analyses to ensure data integrity and filter out problematic sequences that may skew results.
+  </p>
+  
+  <h3>5.2.2 Read Alignment (BWA + SAMtools)</h3>
+  <p><strong>Purpose:</strong> Align sequencing reads to a reference genome to determine their genomic origin.</p>
+  <p><strong>Significance:</strong> This is a foundational step in genomics, allowing researchers to map reads and detect genomic variants. Accurate alignment is crucial for downstream analyses like variant calling, gene expression quantification, and structural variation discovery.</p>
+  <p><strong>Input:</strong> Reference genome in FASTA format and paired-end reads in FASTQ format (e.g., <code>SRR2584863_1.fastq</code>, <code>SRR2584863_2.fastq</code>).</p>
+  <p><strong>Output:</strong> A sorted and indexed BAM file containing the aligned reads, processed through BWA-MEM and SAMtools.</p>
+  <p>
+  Using BWA ensures fast, memory-efficient alignment, while SAMtools allows for sorting, indexing, and conversion of alignment data, enabling efficient querying and processing in downstream steps.
+  </p>
+  
+  <h3>5.2.3 Indel Calling (GATK)</h3>
+  <p><strong>Purpose:</strong> Detect small insertions and deletions (indels) in the sample genome relative to the reference genome.</p>
+  <p><strong>Significance:</strong> Indels can have significant functional effects such as frame shifts or gene disruptions. Detecting them is essential in studies of rare diseases, cancer genomics, and population genetics.</p>
+  <p><strong>Input:</strong> BAM file of aligned reads and the reference genome.</p>
+  <p><strong>Output:</strong> VCF file containing identified and filtered indel variants.</p>
+  <p>
+  The GATK pipeline employs local realignment and probabilistic variant detection using tools like HaplotypeCaller or Mutect2. Post-calling filters help retain only high-confidence indels based on depth, base quality, and read context.
+  </p>
+  
+  <h3>5.2.4 SNP Calling (GATK)</h3>
+  <p><strong>Purpose:</strong> Identify single nucleotide polymorphisms (SNPs), which represent the most common type of genetic variation.</p>
+  <p><strong>Significance:</strong> SNPs are critical for genome-wide association studies (GWAS), personalized medicine, and evolutionary analysis. Their positions can influence gene regulation, protein function, or be used as biomarkers.</p>
+  <p><strong>Input:</strong> BAM file with aligned reads and the corresponding reference genome.</p>
+  <p><strong>Output:</strong> A filtered VCF file containing SNPs with associated annotations (e.g., genotype, quality score, depth).</p>
+  <p>
+  The GATK toolkit performs variant discovery using statistical models to differentiate true SNPs from sequencing errors. Filtering criteria such as mapping quality, strand bias, and allele balance help improve precision.
+  </p>
+  
+
+  <h2>5.3 Controlling the Pipeline</h2>
+  <p>All control is done through <code>control_docker.py</code>. Here's how to use it:</p>
+<pre><code>python control_docker.py [GLOBAL_ARGS] COMMAND [COMMAND_ARGS]</code></pre>
+
+  <h3>Prerequisites</h3>
+  <ul>
+    <li>Python 3.x</li>
+    <li>Paramiko package (<code>pip install paramiko</code>)</li>
+    <li>SSH access to VMs</li>
+    <li>Sample data files in correct locations</li>
+  </ul>
+
+  <h3>5.3.1 Start the Server</h3>
+<pre><code>python control_docker.py --key_file /Users/bishwaswagle/.ssh/CertifierBiswasMarc24.pem --vm_type server --ip 98.81.94.29 --cpus 4 --mem 8</code></pre>
+
+  <h3>5.3.2 Run Client Workflows</h3>
+<pre><code>python control_docker.py --key_file /Users/bishwaswagle/.ssh/CertifierBiswasMarc24.pem --vm_type client --ip YOUR_IP --workflow sequence_quality --dataset_file /root/SRR2584863_1.fastq --parameters quiet</code></pre>
+
+  <h3>5.3.3 Read Alignment Example</h3>
+<pre><code>python control_docker.py --key_file PATH_TO_KEY --vm_type client --ip YOUR_IP --workflow read_alignment --reference_genome /root/ecoli_reference.fa --paired_file_1 /root/SRR2584863_1.fastq --paired_file_2 /root/SRR2584863_2.fastq</code></pre>
+
+  <h2>5.4 Variant Calling Examples (GATK)</h2>
+
+  <h3>5.4.1 Indel Calling</h3>
+<pre><code>python control_docker.py --key_file PATH_TO_KEY --vm_type client --ip YOUR_IP --workflow indel_calling --reference_genome /root/ecoli_reference.fa --dataset_file /root/example.rg.bam</code></pre>
+
+  <h3>5.4.2 SNP Calling</h3>
+<pre><code>python control_docker.py --key_file PATH_TO_KEY --vm_type client --ip YOUR_IP --workflow snp_calling --reference_genome /root/ecoli_reference.fa --dataset_file /root/example.rg.bam</code></pre>
+
+  <h2>5.5 Execution Steps</h2>
+
+  <h3>5.5.1 Start the Server</h3>
+  <ol>
+    <li>Uncomment the server section in <code>control_docker.py</code></li>
+    <li>Update server IP and key path</li>
+    <li>Run the script (see above)</li>
+  </ol>
+
+  <h3>5.5.2 Run a Client Workflow</h3>
+  <ol>
+    <li>Choose a workflow in <code>control_docker.py</code></li>
+    <li>Update IP and key path</li>
+    <li>Run the script</li>
+  </ol>
+
+  <h3>Monitor Progress</h3>
+  <ul>
+    <li>Real-time updates in terminal</li>
+    <li>Server logs: attestation and policy enforcement</li>
+    <li>Client logs: workflow execution</li>
+  </ul>
+
+  <h3>Customizing Workflows</h3>
+  <ul>
+    <li><strong>FastQC:</strong> Adjust threads and parameters</li>
+    <li><strong>Read Alignment:</strong> Change input file paths</li>
+    <li><strong>Variant Calling:</strong> Tweak filtering thresholds or logic</li>
+  </ul>
+
+  <h2>Troubleshooting</h2>
+
+  <h3>Connection Issues</h3>
+  <pre><code>chmod 600 PATH_TO_SSH_KEY</code></pre>
+  <p>Ensure firewall/security group rules allow SSH.</p>
+
+  <h2>5.6 Conclusion</h2>
+  <p>This pipeline showcases the transformative potential of <strong>Confidential Computing</strong> in safeguarding sensitive genomic data during critical stages of analysis. By leveraging trusted execution environments (TEEs), the system ensures <strong>data integrity, confidentiality, and policy enforcement</strong> throughout the workflow. The integrated <strong>Python controller</strong> offers a powerful, extensible interface for orchestrating complex bioinformatics pipelines—bridging security, scalability, and automation across distributed cloud or edge ecosystems.</p>
+</body>
+</html>

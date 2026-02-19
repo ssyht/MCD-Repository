@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes"/>
+  <title>Chapter 4 – Client-Server in TEE</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<a name="Pg3"></a>
+<h1>Chapter 4 – Build/Run Client-Server Connection</h1>
+
+<h2>4.1 Securely Communicating within a Trusted Execution Environment (TEE)</h2>
+<p>
+The commands provided outline the setup and execution of a trusted application that operates in a client-server model with multiple clients. The process ensures that all participants (server and clients) are initialized, certified, and securely communicating within a trusted execution environment (TEE).
+</p>
+
+<h3>Process Breakdown:</h3>
+<p><strong>4.1.1 Initialization (cold-init)</strong></p>
+<ul>
+<li>Each client and the server must be initialized separately with a designated data directory (app1_data/, app2_data/).</li>
+<li>This sets up the environment and prepares for secure operations.</li>
+</ul>
+<p><strong>4.1.2 Certification (get-certified)</strong></p>
+<ul>
+<li>After initialization, each instance (server and client) undergoes a certification process.</li>
+<li>This verifies that the system adheres to predefined security and integrity policies.</li>
+</ul>
+<p><strong>4.1.3 Running the Server and Clients</strong></p>
+<ul>
+<li>The server is started first using run-app-as-server, making it available for client communication.</li>
+<li>The client is then started (run-app-as-client), allowing them to interact with the trusted server.</li>
+</ul>
+
+<h3>Purpose</h3>
+<ul>
+<li>Ensures secure execution of the application.</li>
+<li>Guarantees that all components (server and client) meet security policies before communication.</li>
+<li>Demonstrates a trusted service environment where only certified entities can interact.</li>
+</ul>
+<p>This process ensures a secure, integrity-verified, and policy-compliant client-server architecture in a trusted execution setting.</p>
+
+<h2>4.2 Opening a New Instance Tab</h2>
+<p>This step is to show the way to create another same instance tab within the created instance so that there is instances for:</p>
+<ul>
+<li>Running App as server</li>
+<li>Running App as client</li>
+</ul>
+<p>Go back to the AWS tab where you connect to the instance after you created it and click "connect" again to open same new instance.</p>
+
+<center><img src="../img/create2.png" alt="create2" width="60%"/></center>
+<center><img src="../img/con.png" alt="con" width="60%"/></center>
+<center><img src="../img/new.png" alt="new" width="60%"/></center>
+
+<h2>4.3 Run Commands</h2>
+<h3>4.3.1 On a new instance tab</h3>
+<p>Re-export the necessary environment variables to make sure the paths and directories are correctly set in the new terminal session.</p>
+<pre><code class="language-bash">
+export CERTIFIER_PROTOTYPE=/root/certifier-framework-for-confidential-computing
+export EXAMPLE_DIR=$CERTIFIER_PROTOTYPE/sample_apps/simple_app
+export PATH=$PATH:/local/go/bin
+export PATH=$PATH:$(go env GOPATH)/bin
+</code></pre>
+<center><img src="../img/common.png" alt="common" width="60%"/></center>
+
+<h3>4.3.2 For Running App as Client</h3>
+<p>The client performs a cold initialization and then requests a certificate from the Certifier service.</p>
+<pre><code class="language-bash">
+cd $EXAMPLE_DIR
+$EXAMPLE_DIR/example_app.exe --data_dir=./app1_data/ --operation=cold-init --measurement_file="example_app.measurement" --policy_store_file=policy_store --print_all=true
+$EXAMPLE_DIR/example_app.exe --data_dir=./app1_data/ --operation=get-certified --measurement_file="example_app.measurement" --policy_store_file=policy_store --print_all=true
+</code></pre>
+
+<center><img src="../img/client_1.png" alt="client_1" width="60%"/></center>
+<center><img src="../img/frame_1.png" alt="frame_1" width="60%"/></center>
+
+<h3>4.3.3 Running App as Server</h3>
+<center><img src="../img/create2.png" alt="create2" width="60%"/></center>
+<center><img src="../img/con.png" alt="con" width="60%"/></center>
+<center><img src="../img/new.png" alt="new" width="60%"/></center>
+
+<pre><code class="language-bash">
+export CERTIFIER_PROTOTYPE=/root/certifier-framework-for-confidential-computing
+export EXAMPLE_DIR=$CERTIFIER_PROTOTYPE/sample_apps/simple_app
+export PATH=$PATH:/local/go/bin
+export PATH=$PATH:$(go env GOPATH)/bin
+</code></pre>
+<center><img src="../img/common.png" alt="common" width="60%"/></center>
+
+<h3>4.3.4 For Running App as Server</h3>
+<pre><code class="language-bash">
+cd $EXAMPLE_DIR
+$EXAMPLE_DIR/example_app.exe --data_dir=./app2_data/ --operation=cold-init --measurement_file="example_app.measurement" --policy_store_file=policy_store --print_all=true
+$EXAMPLE_DIR/example_app.exe --data_dir=./app2_data/ --operation=get-certified --measurement_file="example_app.measurement" --policy_store_file=policy_store --print_all=true
+</code></pre>
+<center><img src="../img/server_app.png" alt="server_app" width="60%"/></center>
+<center><img src="../img/frame_2.png" alt="frame_2" width="60%"/></center>
+
+<h3>4.3.5 In the server terminal</h3>
+<pre><code class="language-bash">
+cd $EXAMPLE_DIR
+$EXAMPLE_DIR/example_app.exe --data_dir=./app2_data/ --operation=run-app-as-server --policy_store_file=policy_store --print_all=true
+</code></pre>
+<center><img src="../img/run_app_server.png" alt="run_app_server" width="60%"/></center>
+
+<h3>4.3.6 Navigate back to the Client 1 terminal</h3>
+<pre><code class="language-bash">
+cd $EXAMPLE_DIR
+$EXAMPLE_DIR/example_app.exe --data_dir=./app1_data/ --operation=run-app-as-client --policy_store_file=policy_store --print_all=true
+</code></pre>
+<center><img src="../img/client1.png" alt="client1" width="60%"/></center>
+
+<h2>4.4 As a Result</h2>
+<p>Now, communication between the client and server has been established. The client-server connection in this setup operates within a trusted execution environment (TEE), ensuring that only certified and integrity-verified entities can communicate securely.</p>
+
+<center><img src="../img/msg1-se.png" alt="msg1-se" width="60%"/></center>
+<center><img src="../img/msg2.png" alt="msg2" width="60%"/></center>
+
+<p>By following a structured process of initialization, certification, and execution, both the server and clients establish a mutually trusted relationship where data integrity and security policies are strictly enforced.</p>
+<p>The Certifier Framework provides a robust and structured approach to establishing trust in confidential computing environments...</p>
+
+</body>
+</html>
